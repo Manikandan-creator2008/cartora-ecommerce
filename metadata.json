@@ -1,0 +1,6 @@
+{
+  "name": "Cartora",
+  "description": "Everyday Shopping, Simplified — A modern multi-category full-stack e-commerce web application with Customer shopping, Read-Only Admin Demo Preview, and role-based Admin management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
