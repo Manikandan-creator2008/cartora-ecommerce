@@ -67,6 +67,7 @@ app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
 // Health check endpoint (Render & monitoring).
 app.get('/health', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
   return sendSuccess(res, {
     message: 'Cartora backend is healthy.',
     data: {

@@ -14,7 +14,7 @@ function DbNotice({ dbAvailable }) {
     <div className="notice notice-warning">
       <Info size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
       <span>
-        MongoDB Atlas (<span className="mono">MONGODB_URI</span>) is not connected in this preview. Live account sign-up and sign-in require a configured database. You can still use{' '}
+        Database service is currently unavailable. Live account sign-up and sign-in require an active MongoDB Atlas connection. You can still use{' '}
         <Link to="/shop" style={{ textDecoration: 'underline', fontWeight: 600 }}>Explore as Customer</Link> or{' '}
         <Link to="/admin-demo" style={{ textDecoration: 'underline', fontWeight: 600 }}>Explore as Admin</Link>.
       </span>

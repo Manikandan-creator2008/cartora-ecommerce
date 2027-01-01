@@ -10,7 +10,7 @@ export function AuthProvider({ children }) {
 
   const checkHealth = useCallback(async () => {
     try {
-      const res = await apiRequest('/health');
+      const res = await apiRequest('/health', { cache: 'no-store' });
       const isConnected = res?.data?.database === 'connected';
       setDbAvailable(isConnected);
       return isConnected;
@@ -53,11 +53,15 @@ export function AuthProvider({ children }) {
   }, [checkHealth, refreshUser]);
 
   const registerCustomer = useCallback(async (payload) => {
-    return apiRequest('/api/v1/auth/register/customer', { method: 'POST', body: payload });
+    const res = await apiRequest('/api/v1/auth/register/customer', { method: 'POST', body: payload });
+    setDbAvailable(true);
+    return res;
   }, []);
 
   const registerAdmin = useCallback(async (payload) => {
-    return apiRequest('/api/v1/auth/register/admin', { method: 'POST', body: payload });
+    const res = await apiRequest('/api/v1/auth/register/admin', { method: 'POST', body: payload });
+    setDbAvailable(true);
+    return res;
   }, []);
 
   const login = useCallback(async ({ email, password, expectedRole }) => {

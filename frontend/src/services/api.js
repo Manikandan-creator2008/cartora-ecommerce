@@ -57,6 +57,7 @@ export async function apiRequest(path, options = {}) {
     isFormData = false,
     timeoutMs = 15000,
     idempotencyKey,
+    cache,
     _retriedCsrf = false,
   } = options;
 
@@ -89,6 +90,7 @@ export async function apiRequest(path, options = {}) {
       credentials: 'include',
       headers: requestHeaders,
       body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
+      ...(cache ? { cache } : {}),
       signal: controller.signal,
     });
 
