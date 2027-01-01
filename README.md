@@ -64,8 +64,8 @@ npm run start  # Serves API and built frontend/dist in production
 ```
 
 ## Deployment Notes
-- **Backend (Render):** Use repository root (`.`) as Root Directory (single shared `package.json`), Build Command `npm install`, Start Command `npm start`, Health Check Path `/health`, and configure backend environment variables (`NODE_ENV`, `CLIENT_ORIGIN`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, Cloudinary, Brevo). Omit `npm run build` on Render when serving API-only separately from Vercel.
-- **Frontend (Vercel):** Use repository root (`.`) as Root Directory (uses root `vercel.json`, `package.json`, and shared `src/assets/`), Build Command `npm run build`, Output Directory `frontend/dist`, and set `VITE_API_BASE_URL` to your deployed Render backend URL (no trailing slash). Root `vercel.json` handles SPA routing rewrites.
+- **Backend (Render):** Use repository root (`.`) as Root Directory (single shared `package.json` and `bun.lock`), Build Command `bun install --frozen-lockfile` (or `npm install` — dependency versions are compatible with both), Start Command `npm start`, Health Check Path `/health`, and configure backend environment variables (`NODE_ENV`, `CLIENT_ORIGIN`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, Cloudinary, Brevo). Omit `npm run build` / `bun run build` on Render when serving API-only separately from Vercel.
+- **Frontend (Vercel):** Use repository root (`.`) as Root Directory (uses root `vercel.json`, `package.json`, `bun.lock`, and shared `src/assets/`), Install Command `bun install --frozen-lockfile`, Build Command `bun run build`, Output Directory `frontend/dist`, and set `VITE_API_BASE_URL` to your deployed Render backend URL (no trailing slash). Root `vercel.json` handles SPA routing rewrites.
 
 ## Demo Disclaimers & Known Limitations
 - **Payments are strictly simulated:** No real payment gateway, card number, CVV, UPI PIN, or money transfer exists. `Refunded` is a simulated demo status only.
