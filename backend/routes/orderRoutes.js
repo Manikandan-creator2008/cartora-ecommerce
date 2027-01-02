@@ -101,6 +101,30 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
+const UPI_ID_REGEX = /^[a-zA-Z0-9.\-_]{2,40}@[a-zA-Z]{2,30}$/;
+const FORBIDDEN_CARD_FIELDS = ['cardNumber', 'cvv', 'cvc', 'pin', 'upiPin', 'otp', 'password', 'expiry'];
+
+function hasForbiddenPaymentField(body) {
+  if (!body || typeof body !== 'object') return false;
+  return FORBIDDEN_CARD_FIELDS.some((field) => {
+    const val = body[field];
+    return val !== undefined && val !== null && String(val).trim() !== '';
+  });
+}
+
+function buildDemoPaymentNote(method, outcome, extra = {}) {
+  if (method === 'Simulated UPI') {
+    const handle = extra.demoUpiId ? ` (${extra.demoUpiId})` : '';
+    return outcome === 'fail'
+      ? `Simulated UPI payment declined${handle}. No real transaction occurred.`
+      : `Simulated UPI payment confirmed${handle}. Demo only — no real transaction.`;
+  }
+  const cardLabel = extra.demoCardLabel ? ` (${extra.demoCardLabel})` : '';
+  return outcome === 'fail'
+    ? `Simulated card payment declined${cardLabel}. No real transaction occurred.`
+    : `Simulated card payment confirmed${cardLabel}. Demo only — no real transaction.`;
+}
+
 router.post('/', orderActionLimiter, async (req, res, next) => {
   try {
     const idempotencyKey = cleanString(req.headers['idempotency-key'] || req.body?.idempotencyKey, 80) || undefined;
@@ -115,7 +139,14 @@ router.post('/', orderActionLimiter, async (req, res, next) => {
       }
     }
 
-    const { addressId, paymentMethod, simulatedOutcome } = req.body || {};
+    const { addressId, paymentMethod, simulatedOutcome, buyNowItem } = req.body || {};
+    if (hasForbiddenPaymentField(req.body)) {
+      return sendError(res, {
+        statusCode: 400,
+        message: 'Do not submit card numbers, CVV, PIN, OTP, or banking passwords to the demo payment flow.',
+        code: 'SENSITIVE_PAYMENT_FIELD',
+      });
+    }
     if (!PAYMENT_METHODS.includes(paymentMethod)) {
       return sendError(res, { statusCode: 400, message: 'Select a valid demo payment method.', code: 'INVALID_PAYMENT_METHOD' });
     }
@@ -125,32 +156,49 @@ router.post('/', orderActionLimiter, async (req, res, next) => {
       return sendError(res, { statusCode: 400, message: 'Select a valid delivery address.', code: 'INVALID_ADDRESS' });
     }
 
-    const cart = await Cart.findOne({ user: req.user._id });
-    if (!cart || cart.items.length === 0) {
-      return sendError(res, { statusCode: 400, message: 'Your cart is empty.', code: 'EMPTY_CART' });
+    const isBuyNow = Boolean(buyNowItem && typeof buyNowItem === 'object');
+    let cart = null;
+    let sourceItems = [];
+
+    if (isBuyNow) {
+      const productId = cleanString(buyNowItem.productId, 64);
+      const quantity = Number(buyNowItem.quantity);
+      if (!isValidObjectId(productId)) {
+        return sendError(res, { statusCode: 400, message: 'Invalid product selected for Buy Now.', code: 'INVALID_ID' });
+      }
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+        return sendError(res, { statusCode: 400, message: 'Quantity must be a whole number between 1 and 99.', code: 'INVALID_QUANTITY' });
+      }
+      sourceItems = [{ product: productId, quantity }];
+    } else {
+      cart = await Cart.findOne({ user: req.user._id });
+      if (!cart || cart.items.length === 0) {
+        return sendError(res, { statusCode: 400, message: 'Your cart is empty.', code: 'EMPTY_CART' });
+      }
+      sourceItems = cart.items;
     }
 
     const products = await Product.find({
-      _id: { $in: cart.items.map((i) => i.product) },
+      _id: { $in: sourceItems.map((i) => i.product) },
     }).populate('category', 'name isActive');
     const productMap = new Map(products.map((p) => [p._id.toString(), p]));
 
     const snapshotItems = [];
     let subtotal = 0;
 
-    for (const item of cart.items) {
+    for (const item of sourceItems) {
       const product = productMap.get(item.product.toString());
       if (!product || !product.isActive || !product.category || product.category.isActive === false) {
         return sendError(res, {
           statusCode: 409,
-          message: `${product?.name || 'An item in your cart'} is no longer available. Please update your cart.`,
+          message: `${product?.name || 'Selected item'} is no longer available. Please review your order.`,
           code: 'PRODUCT_UNAVAILABLE',
         });
       }
       if (product.stock < item.quantity || product.stock === 0) {
         return sendError(res, {
           statusCode: 409,
-          message: `${product.name} only has ${product.stock} available. Please update your cart.`,
+          message: `${product.name} only has ${product.stock} available. Please update quantity.`,
           code: 'INSUFFICIENT_STOCK',
         });
       }
@@ -183,10 +231,12 @@ router.post('/', orderActionLimiter, async (req, res, next) => {
     };
 
     const isCod = paymentMethod === 'COD';
+    const isPrepaidPending = !isCod && (!simulatedOutcome || simulatedOutcome === 'pending');
     const isPrepaidFailure = !isCod && simulatedOutcome === 'fail';
+    const shouldDeductNow = isCod || (!isPrepaidPending && !isPrepaidFailure);
 
     let stockDeducted = false;
-    if (!isPrepaidFailure) {
+    if (shouldDeductNow) {
       const deduction = await deductStockAtomically(snapshotItems);
       if (!deduction.ok) {
         return sendError(res, {
@@ -199,8 +249,9 @@ router.post('/', orderActionLimiter, async (req, res, next) => {
     }
 
     const now = new Date();
-    const orderStatus = !isCod && !isPrepaidFailure ? 'Confirmed' : 'Pending';
-    const paymentStatus = isCod ? 'Pending' : isPrepaidFailure ? 'Failed' : 'Paid';
+    const orderStatus = isCod || isPrepaidPending || isPrepaidFailure ? 'Pending' : 'Confirmed';
+    const paymentStatus = isCod || isPrepaidPending ? 'Pending' : isPrepaidFailure ? 'Failed' : 'Paid';
+    const refPrefix = paymentMethod === 'Simulated UPI' ? 'UPI-DEMO' : 'CARD-DEMO';
 
     let order;
     try {
@@ -216,18 +267,20 @@ router.post('/', orderActionLimiter, async (req, res, next) => {
           {
             status: orderStatus,
             note: isCod
-              ? 'Order placed with Cash on Delivery (Demo).'
-              : isPrepaidFailure
-                ? 'Simulated payment failed. Order retained for retry.'
-                : 'Simulated payment succeeded. Order confirmed.',
+              ? 'Order placed with Cash on Delivery (Pay on Delivery).'
+              : isPrepaidPending
+                ? `Order created — awaiting ${paymentMethod === 'Simulated UPI' ? 'UPI' : 'Card'} demo payment.`
+                : isPrepaidFailure
+                  ? 'Simulated payment failed. Order retained for retry.'
+                  : 'Simulated payment succeeded. Order confirmed.',
             at: now,
           },
         ],
         payment: {
           method: paymentMethod,
           status: paymentStatus,
-          referenceId: isCod ? '' : generateDemoRef(paymentMethod === 'Simulated UPI' ? 'UPI-DEMO' : 'CARD-DEMO'),
-          attempts: 1,
+          referenceId: isCod || isPrepaidPending ? '' : generateDemoRef(refPrefix),
+          attempts: isPrepaidPending ? 0 : 1,
           lastFailureReason: isPrepaidFailure ? 'Simulated payment declined by demo flow.' : '',
           paidAt: paymentStatus === 'Paid' ? now : null,
           refundedAt: null,
@@ -246,19 +299,21 @@ router.post('/', orderActionLimiter, async (req, res, next) => {
       throw createErr;
     }
 
-    // Clear cart only after confirmed order placement (Final Decisions 04 & 05).
-    if (!isPrepaidFailure) {
+    // Clear cart only for confirmed/COD normal cart checkout (never for Buy Now or pending prepaid orders).
+    if (!isBuyNow && cart && !isPrepaidPending && !isPrepaidFailure) {
       cart.items = [];
       await cart.save();
     }
 
     return sendSuccess(res, {
       statusCode: 201,
-      message: isPrepaidFailure
-        ? 'Simulated payment failed. No stock was deducted — you can retry payment from your order.'
-        : isCod
-          ? 'Order placed successfully with Cash on Delivery (Demo).'
-          : 'Simulated payment succeeded and your order is confirmed.',
+      message: isPrepaidPending
+        ? 'Order created. Complete the simulated demo payment to confirm your order.'
+        : isPrepaidFailure
+          ? 'Simulated payment failed. No stock was deducted — you can retry payment from your order.'
+          : isCod
+            ? 'Order placed successfully with Cash on Delivery (Pay on Delivery).'
+            : 'Simulated payment succeeded and your order is confirmed.',
       data: { order: order.toPublicObject() },
     });
   } catch (err) {
@@ -272,32 +327,111 @@ router.post('/:id/retry-payment', orderActionLimiter, async (req, res, next) => 
     if (!isValidObjectId(id)) {
       return sendError(res, { statusCode: 400, message: 'Invalid order identifier.', code: 'INVALID_ID' });
     }
+    if (hasForbiddenPaymentField(req.body)) {
+      return sendError(res, {
+        statusCode: 400,
+        message: 'Do not submit card numbers, CVV, PIN, OTP, or banking passwords to the demo payment flow.',
+        code: 'SENSITIVE_PAYMENT_FIELD',
+      });
+    }
+
     const simulatedOutcome = req.body?.simulatedOutcome === 'fail' ? 'fail' : 'success';
+    const preserveCart = req.body?.preserveCart === true;
+    const rawUpiId = cleanString(req.body?.demoUpiId, 72);
+    const demoCardLabel = cleanString(req.body?.demoCardLabel, 48);
 
     const order = await Order.findOne({ _id: id, user: req.user._id });
     if (!order) {
       return sendError(res, { statusCode: 404, message: 'Order not found.', code: 'NOT_FOUND' });
     }
-    if (order.status !== 'Pending' || order.payment.method === 'COD' || order.payment.status !== 'Failed') {
+    if (
+      order.status !== 'Pending' ||
+      order.payment.method === 'COD' ||
+      !['Pending', 'Failed'].includes(order.payment.status)
+    ) {
       return sendError(res, {
         statusCode: 409,
-        message: 'This order is not eligible for payment retry.',
+        message: order.payment.status === 'Paid'
+          ? 'This order has already been paid.'
+          : 'This order is not eligible for online demo payment.',
         code: 'RETRY_NOT_ALLOWED',
       });
     }
 
-    if (simulatedOutcome === 'fail') {
-      order.payment.attempts = (order.payment.attempts || 1) + 1;
-      order.payment.lastFailureReason = 'Simulated payment declined on retry.';
-      order.payment.referenceId = generateDemoRef(order.payment.method === 'Simulated UPI' ? 'UPI-DEMO' : 'CARD-DEMO');
-      await order.save();
-      return sendSuccess(res, {
-        message: 'Simulated payment failed again. No stock was deducted.',
-        data: { order: order.toPublicObject() },
+    if (order.payment.method === 'Simulated UPI' && rawUpiId && !UPI_ID_REGEX.test(rawUpiId)) {
+      return sendError(res, {
+        statusCode: 400,
+        message: 'Enter a valid sample UPI ID format (for example, demo@cartora).',
+        code: 'INVALID_UPI_ID',
       });
     }
 
-    // Revalidate active status and deduct stock atomically before marking Paid.
+    const refPrefix = order.payment.method === 'Simulated UPI' ? 'UPI-DEMO' : 'CARD-DEMO';
+    const now = new Date();
+
+    if (simulatedOutcome === 'fail') {
+      const failedOrder = await Order.findOneAndUpdate(
+        {
+          _id: order._id,
+          user: req.user._id,
+          status: 'Pending',
+          'payment.status': { $in: ['Pending', 'Failed'] },
+          stockDeducted: false,
+        },
+        {
+          $set: {
+            'payment.status': 'Failed',
+            'payment.lastFailureReason':
+              order.payment.method === 'Simulated UPI'
+                ? 'Simulated UPI payment declined in demo mode. You can retry safely.'
+                : 'Simulated card payment declined in demo mode. You can retry safely.',
+            'payment.referenceId': generateDemoRef(refPrefix),
+          },
+          $inc: { 'payment.attempts': 1 },
+          $push: {
+            statusHistory: {
+              status: 'Pending',
+              note: buildDemoPaymentNote(order.payment.method, 'fail', { demoUpiId: rawUpiId, demoCardLabel }),
+              at: now,
+            },
+          },
+        },
+        { new: true }
+      );
+
+      if (!failedOrder) {
+        return sendError(res, { statusCode: 409, message: 'Order was already updated.', code: 'ORDER_CONFLICT' });
+      }
+
+      return sendSuccess(res, {
+        message: 'Simulated payment failed. No stock was deducted — you can retry using this same order.',
+        data: { order: failedOrder.toPublicObject() },
+      });
+    }
+
+    // Revalidate that every product & category is still active before deducting stock.
+    const itemProductIds = order.items.map((i) => i.product).filter(Boolean);
+    const activeProducts = await Product.find({ _id: { $in: itemProductIds } }).populate('category', 'name isActive');
+    const activeMap = new Map(activeProducts.map((p) => [p._id.toString(), p]));
+    for (const item of order.items) {
+      const prod = item.product ? activeMap.get(item.product.toString()) : null;
+      if (!prod || !prod.isActive || !prod.category || prod.category.isActive === false) {
+        return sendError(res, {
+          statusCode: 409,
+          message: `${item.name} is no longer available.`,
+          code: 'PRODUCT_UNAVAILABLE',
+        });
+      }
+      if (prod.stock < item.quantity || prod.stock === 0) {
+        return sendError(res, {
+          statusCode: 409,
+          message: `${prod.name} only has ${prod.stock} available.`,
+          code: 'INSUFFICIENT_STOCK',
+        });
+      }
+    }
+
+    // Deduct stock atomically before marking Paid.
     const deduction = await deductStockAtomically(order.items);
     if (!deduction.ok) {
       return sendError(res, {
@@ -307,9 +441,14 @@ router.post('/:id/retry-payment', orderActionLimiter, async (req, res, next) => 
       });
     }
 
-    const now = new Date();
     const updated = await Order.findOneAndUpdate(
-      { _id: order._id, 'payment.status': 'Failed', status: 'Pending', stockDeducted: false },
+      {
+        _id: order._id,
+        user: req.user._id,
+        'payment.status': { $in: ['Pending', 'Failed'] },
+        status: 'Pending',
+        stockDeducted: false,
+      },
       {
         $set: {
           status: 'Confirmed',
@@ -317,11 +456,15 @@ router.post('/:id/retry-payment', orderActionLimiter, async (req, res, next) => 
           'payment.status': 'Paid',
           'payment.paidAt': now,
           'payment.lastFailureReason': '',
-          'payment.referenceId': generateDemoRef(order.payment.method === 'Simulated UPI' ? 'UPI-DEMO' : 'CARD-DEMO'),
+          'payment.referenceId': generateDemoRef(refPrefix),
         },
         $inc: { 'payment.attempts': 1 },
         $push: {
-          statusHistory: { status: 'Confirmed', note: 'Simulated payment retry succeeded. Order confirmed.', at: now },
+          statusHistory: {
+            status: 'Confirmed',
+            note: buildDemoPaymentNote(order.payment.method, 'success', { demoUpiId: rawUpiId, demoCardLabel }),
+            at: now,
+          },
         },
       },
       { new: true }
@@ -335,16 +478,19 @@ router.post('/:id/retry-payment', orderActionLimiter, async (req, res, next) => 
       return sendError(res, { statusCode: 409, message: 'Order was already updated.', code: 'ORDER_CONFLICT' });
     }
 
-    // Clear matching items from cart cleanly after retry success.
-    const cart = await Cart.findOne({ user: req.user._id });
-    if (cart && cart.items.length > 0) {
-      const boughtIds = new Set(updated.items.map((i) => i.product?.toString()).filter(Boolean));
-      cart.items = cart.items.filter((i) => !boughtIds.has(i.product.toString()));
-      await cart.save();
+    // Clear matching items from cart cleanly after normal cart checkout payment success.
+    // Never touch the cart for isolated Buy Now orders.
+    if (!preserveCart) {
+      const cart = await Cart.findOne({ user: req.user._id });
+      if (cart && cart.items.length > 0) {
+        const boughtIds = new Set(updated.items.map((i) => i.product?.toString()).filter(Boolean));
+        cart.items = cart.items.filter((i) => !boughtIds.has(i.product.toString()));
+        await cart.save();
+      }
     }
 
     return sendSuccess(res, {
-      message: 'Simulated payment succeeded. Order confirmed.',
+      message: 'Demo payment confirmed! Your order is now confirmed.',
       data: { order: updated.toPublicObject() },
     });
   } catch (err) {

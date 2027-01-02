@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { safeImageUrl } from '../utils/format.js';
 
 const STUDIO_THEMES = {
@@ -179,9 +179,46 @@ function renderGlyph(key, theme) {
   }
 }
 
+const ILLUSTRATION_PHOTOS = {
+  milk: '/src/assets/images/prod_dairy_groceries_1798727526199.jpg',
+  butter: '/src/assets/images/prod_unsalted_butter_1798894193373.jpg',
+  flour: '/src/assets/images/prod_wheat_flour_1798894193907.jpg',
+  rice: '/src/assets/images/prod_basmati_rice_1798894194007.jpg',
+  apples: '/src/assets/images/prod_fruits_fresh_1798727525264.jpg',
+  bananas: '/src/assets/images/prod_fresh_bananas_1798894194785.jpg',
+  oranges: '/src/assets/images/prod_sweet_oranges_1798894193585.jpg',
+  grapes: '/src/assets/images/prod_green_grapes_1798894193976.jpg',
+  mango: '/src/assets/images/prod_beverages_juice_1798727525211.jpg',
+  lemonade: '/src/assets/images/prod_sparkling_lemonade_1798894217073.jpg',
+  coffee: '/src/assets/images/prod_filter_coffee_1798894216715.jpg',
+  tea: '/src/assets/images/prod_assam_tea_1798894217422.jpg',
+  tshirt: '/src/assets/images/prod_clothing_shirt_1798727525407.jpg',
+  shirt: '/src/assets/images/prod_button_shirt_1798894218739.jpg',
+  chinos: '/src/assets/images/prod_chino_trousers_1798894218498.jpg',
+  hoodie: '/src/assets/images/prod_fleece_hoodie_1798894218789.jpg',
+  sneakers: '/src/assets/images/prod_footwear_sneakers_1798727527484.jpg',
+  running: '/src/assets/images/prod_running_shoes_1798894261383.jpg',
+  slides: '/src/assets/images/prod_slide_sandals_1798894262386.jpg',
+  loafers: '/src/assets/images/prod_slipon_loafers_1798894262648.jpg',
+  book_web: '/src/assets/images/prod_web_handbook_1798894262814.jpg',
+  notebook: '/src/assets/images/prod_ruled_notebook_1798894262571.jpg',
+  book_focus: '/src/assets/images/prod_focus_guide_1798894263159.jpg',
+  journal: '/src/assets/images/prod_recipe_journal_1798894263244.jpg',
+};
+
 export function ProductVisual({ imageUrl, alt, illustrationKey = 'book_web', className = '' }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
   const safeUrl = safeImageUrl(imageUrl);
+  const fallbackPhoto = ILLUSTRATION_PHOTOS[illustrationKey] || '';
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [imageUrl]);
+
+  useEffect(() => {
+    setFallbackFailed(false);
+  }, [illustrationKey]);
 
   if (safeUrl && !imgFailed) {
     return (
@@ -192,6 +229,19 @@ export function ProductVisual({ imageUrl, alt, illustrationKey = 'book_web', cla
           referrerPolicy="no-referrer"
           loading="lazy"
           onError={() => setImgFailed(true)}
+        />
+      </div>
+    );
+  }
+
+  if (fallbackPhoto && !fallbackFailed) {
+    return (
+      <div className={`product-visual ${className}`}>
+        <img
+          src={fallbackPhoto}
+          alt={alt || 'Cartora product'}
+          loading="lazy"
+          onError={() => setFallbackFailed(true)}
         />
       </div>
     );

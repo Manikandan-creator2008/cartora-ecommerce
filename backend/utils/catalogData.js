@@ -1,5 +1,5 @@
 // Exact 6 approved categories and 24 initial Cartora demo products (4 per category).
-// Uses our 6 real generated studio photos + clean bespoke illustration keys for slots beyond the 6-image generation cap.
+// Uses dedicated studio product photography stored in /src/assets/images/ for every catalog item.
 export const INITIAL_CATEGORIES = [
   {
     name: 'Dairy & Groceries',
@@ -54,7 +54,7 @@ export const INITIAL_PRODUCTS = [
     price: 115,
     stock: 22,
     description: 'Smooth cultured unsalted butter suited for baking, warm toast, and gentle sautéing.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_unsalted_butter_1798894193373.jpg', alt: 'Block of unsalted butter on ceramic dish with butter knife' }],
     illustrationKey: 'butter',
   },
   {
@@ -65,7 +65,7 @@ export const INITIAL_PRODUCTS = [
     price: 135,
     stock: 30,
     description: 'Stone-ground whole wheat flour packed in a clean pantry pouch for soft everyday rotis.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_wheat_flour_1798894193907.jpg', alt: 'Whole wheat flour in kraft pantry pouch with wooden scoop' }],
     illustrationKey: 'flour',
   },
   {
@@ -76,7 +76,7 @@ export const INITIAL_PRODUCTS = [
     price: 165,
     stock: 4,
     description: 'Long-grain aromatic basmati rice selected for fluffy steamed rice and weekend biryanis.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_basmati_rice_1798894194007.jpg', alt: 'Aged long-grain basmati rice in ceramic bowl beside pantry pouch' }],
     illustrationKey: 'rice',
   },
 
@@ -100,7 +100,7 @@ export const INITIAL_PRODUCTS = [
     price: 55,
     stock: 35,
     description: 'Evenly ripened yellow bananas ideal for breakfast bowls, smoothies, and quick energy.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_fresh_bananas_1798894194785.jpg', alt: 'Fresh bunch of ripe yellow Cavendish bananas on neutral surface' }],
     illustrationKey: 'bananas',
   },
   {
@@ -111,7 +111,7 @@ export const INITIAL_PRODUCTS = [
     price: 120,
     stock: 5,
     description: 'Juicy citrus oranges packed with bright flavor for fresh squeezing or whole peeling.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_sweet_oranges_1798894193585.jpg', alt: 'Fresh sweet oranges with a halved orange on light surface' }],
     illustrationKey: 'oranges',
   },
   {
@@ -122,7 +122,7 @@ export const INITIAL_PRODUCTS = [
     price: 95,
     stock: 0,
     description: 'Crisp seedless green grapes rinsed and packed in a ventilated produce tray.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_green_grapes_1798894193976.jpg', alt: 'Bunch of fresh seedless green grapes on neutral backdrop' }],
     illustrationKey: 'grapes',
   },
 
@@ -146,7 +146,7 @@ export const INITIAL_PRODUCTS = [
     price: 45,
     stock: 45,
     description: 'Lightly carbonated lemon cooler with crisp citrus zest served best straight over ice.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_sparkling_lemonade_1798894217073.jpg', alt: 'Chilled glass bottle of sparkling lemonade with fresh lemon slice' }],
     illustrationKey: 'lemonade',
   },
   {
@@ -157,7 +157,7 @@ export const INITIAL_PRODUCTS = [
     price: 195,
     stock: 18,
     description: 'Medium-dark roasted filter coffee blend crafted for aromatic South Indian decoction.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_filter_coffee_1798894216715.jpg', alt: 'Filter coffee powder pouch with ceramic bowl of freshly ground coffee' }],
     illustrationKey: 'coffee',
   },
   {
@@ -168,7 +168,7 @@ export const INITIAL_PRODUCTS = [
     price: 220,
     stock: 3,
     description: 'Full-bodied Assam loose leaf tea sealed fresh for a brisk, malty morning cup.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_assam_tea_1798894217422.jpg', alt: 'Loose leaf Assam black tea in minimalist tin and glass cup' }],
     illustrationKey: 'tea',
   },
 
@@ -192,7 +192,7 @@ export const INITIAL_PRODUCTS = [
     price: 899,
     stock: 16,
     description: 'Crisp oxford-weave casual shirt designed for comfortable layering from desk to weekend.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_button_shirt_1798894218739.jpg', alt: 'Folded oxford-weave everyday button-down shirt on neutral backdrop' }],
     illustrationKey: 'shirt',
   },
   {
@@ -203,7 +203,7 @@ export const INITIAL_PRODUCTS = [
     price: 1199,
     stock: 12,
     description: 'Mid-rise stretch cotton chinos tailored cleanly for balanced all-day movement.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_chino_trousers_1798894218498.jpg', alt: 'Neatly folded slim cotton chino trousers on light neutral surface' }],
     illustrationKey: 'chinos',
   },
   {
@@ -214,7 +214,7 @@ export const INITIAL_PRODUCTS = [
     price: 1299,
     stock: 0,
     description: 'Lightweight pullover hoodie in brushed cotton fleece with a clean pocket-front finish.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_fleece_hoodie_1798894218789.jpg', alt: 'Soft brushed cotton fleece pullover hoodie on studio backdrop' }],
     illustrationKey: 'hoodie',
   },
 
@@ -238,7 +238,7 @@ export const INITIAL_PRODUCTS = [
     price: 1699,
     stock: 14,
     description: 'Breathable knit trainers with lightweight foam cushioning suited for jogs and long commutes.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_running_shoes_1798894261383.jpg', alt: 'Pair of slate blue and white cushioned knit running shoes' }],
     illustrationKey: 'running',
   },
   {
@@ -249,7 +249,7 @@ export const INITIAL_PRODUCTS = [
     price: 499,
     stock: 30,
     description: 'Contoured slip-on slide sandals offering quick everyday comfort indoors and outdoors.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_slide_sandals_1798894262386.jpg', alt: 'Pair of minimalist charcoal molded comfort slide sandals' }],
     illustrationKey: 'slides',
   },
   {
@@ -260,7 +260,7 @@ export const INITIAL_PRODUCTS = [
     price: 1499,
     stock: 4,
     description: 'Minimalist structured loafers with a soft lining designed for smart-casual dressing.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_slipon_loafers_1798894262648.jpg', alt: 'Pair of warm tan suede and canvas slip-on loafers' }],
     illustrationKey: 'loafers',
   },
 
@@ -273,7 +273,7 @@ export const INITIAL_PRODUCTS = [
     price: 399,
     stock: 26,
     description: 'Beginner-friendly reference covering modern layouts, accessible markup, and clean frontend patterns.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_web_handbook_1798894262814.jpg', alt: 'Minimalist deep indigo hardcover web basics handbook' }],
     illustrationKey: 'book_web',
   },
   {
@@ -284,7 +284,7 @@ export const INITIAL_PRODUCTS = [
     price: 249,
     stock: 40,
     description: 'Lay-flat clothbound ruled notebook with smooth ivory pages for planning and study notes.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_ruled_notebook_1798894262571.jpg', alt: 'Warm sage gray hardcover ruled notebook with silver pen' }],
     illustrationKey: 'notebook',
   },
   {
@@ -295,7 +295,7 @@ export const INITIAL_PRODUCTS = [
     price: 349,
     stock: 18,
     description: 'Practical chapters on building calm routines, clear task habits, and sustainable deep work.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_focus_guide_1798894263159.jpg', alt: 'Minimalist terracotta and cream paperback focus guide' }],
     illustrationKey: 'book_focus',
   },
   {
@@ -306,7 +306,7 @@ export const INITIAL_PRODUCTS = [
     price: 599,
     stock: 5,
     description: 'Guided kitchen journal with structured pages to archive family recipes and seasonal notes.',
-    images: [],
+    images: [{ url: '/src/assets/images/prod_recipe_journal_1798894263244.jpg', alt: 'Linen-bound kitchen recipe journal opened beside wooden spoon' }],
     illustrationKey: 'journal',
   },
 ];

@@ -53,39 +53,47 @@ export default function OrdersPage() {
         />
       ) : (
         <div className="inline-list">
-          {orders.map((order) => (
-            <Link
-              key={order.id}
-              to={`/orders/${order.id}`}
-              className="surface-card"
-              style={{
-                padding: 'var(--space-5)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 'var(--space-4)',
-              }}
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <strong className="mono">{order.orderNumber}</strong>
-                  <StatusBadge status={order.status} />
-                  <StatusBadge status={order.payment?.status || 'Pending'} type="payment" />
-                </div>
-                <span className="field-hint">
-                  Placed {formatDate(order.createdAt)} · {order.items?.reduce((s, i) => s + i.quantity, 0) || 0} item(s) · {order.payment?.method}
-                </span>
-              </div>
+          {orders.map((order) => {
+            const isCodPending = order.status === 'Pending' && order.payment?.method === 'COD' && order.payment?.status === 'Pending';
+            const canPayOnline = order.status === 'Pending' && order.payment?.method !== 'COD' && ['Pending', 'Failed'].includes(order.payment?.status);
+            return (
+              <div
+                key={order.id}
+                className="surface-card order-list-card"
+              >
+                <Link to={`/orders/${order.id}`} className="order-list-main">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                      <strong className="mono">{order.orderNumber}</strong>
+                      <StatusBadge status={order.status} />
+                      <StatusBadge status={order.payment?.status || 'Pending'} type="payment" />
+                    </div>
+                    <span className="field-hint">
+                      Placed {formatDate(order.createdAt)} · {order.items?.reduce((s, i) => s + i.quantity, 0) || 0} item(s) ·{' '}
+                      {isCodPending ? 'Cash on Delivery (Pay on Delivery)' : order.payment?.method}
+                    </span>
+                  </div>
+                </Link>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
-                <span className="product-price">{formatINR(order.payableTotal)}</span>
-                <span style={{ color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontWeight: 600, fontSize: '0.9rem' }}>
-                  View <ArrowRight size={15} />
-                </span>
+                <div className="order-list-side">
+                  <span className="product-price">{formatINR(order.payableTotal)}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    {canPayOnline && (
+                      <Link to={`/payment/${order.id}`} className="btn btn-primary btn-sm">
+                        {order.payment?.status === 'Failed' ? 'Retry Payment' : 'Pay Now'}
+                      </Link>
+                    )}
+                    <Link
+                      to={`/orders/${order.id}`}
+                      style={{ color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontWeight: 600, fontSize: '0.9rem' }}
+                    >
+                      View <ArrowRight size={15} />
+                    </Link>
+                  </div>
+                </div>
               </div>
-            </Link>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

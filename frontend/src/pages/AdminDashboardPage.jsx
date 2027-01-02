@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { BrandWordmark } from '../components/Layout.jsx';
 import { ConfirmModal, ErrorState } from '../components/UiStates.jsx';
+import { UserAvatar } from '../components/UserAvatar.jsx';
 import {
   CategoryDetailModal,
   CategoryFormModal,
@@ -846,6 +847,72 @@ export default function AdminDashboardPage({ mode = 'live' }) {
     }
   }
 
+  async function handleUploadProfileAvatar(file) {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      showToast('Choose a supported image file (JPEG, PNG, or WebP).', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Image size must be 5 MB or less.', 'error');
+      return;
+    }
+    if (isDemo) {
+      const previewUrl = URL.createObjectURL(file);
+      setDemoState((prev) => {
+        const oldUrl = prev.adminProfile?.previewAvatarUrl;
+        if (oldUrl && oldUrl.startsWith('blob:')) URL.revokeObjectURL(oldUrl);
+        return {
+          ...prev,
+          adminProfile: { ...prev.adminProfile, previewAvatarUrl: previewUrl },
+        };
+      });
+      showToast('Demo profile photo previewed locally (never uploaded to Cloudinary).', 'success');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('image', file);
+    setBusy(true);
+    try {
+      await apiRequest('/api/v1/auth/me/avatar', {
+        method: 'POST',
+        body: formData,
+        isFormData: true,
+      });
+      await refreshUser();
+      showToast('Profile photo updated.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not upload photo (Cloudinary may not be configured).', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRemoveProfileAvatar() {
+    if (isDemo) {
+      setDemoState((prev) => {
+        const oldUrl = prev.adminProfile?.previewAvatarUrl;
+        if (oldUrl && oldUrl.startsWith('blob:')) URL.revokeObjectURL(oldUrl);
+        return {
+          ...prev,
+          adminProfile: { ...prev.adminProfile, previewAvatarUrl: '' },
+        };
+      });
+      showToast('Demo profile photo removed.', 'info');
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiRequest('/api/v1/auth/me/avatar', { method: 'DELETE' });
+      await refreshUser();
+      showToast('Profile photo removed.', 'info');
+    } catch (err) {
+      showToast(err.message || 'Could not remove photo.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleChangePassword(payload, onSuccess) {
     if (isDemo) {
       showToast('Password changes are unavailable in Admin Demo Mode.', 'info');
@@ -925,12 +992,8 @@ export default function AdminDashboardPage({ mode = 'live' }) {
     : NAV_TABS.find((t) => t.id === tab)?.label || 'Dashboard';
 
   const profileName = profile?.name || (isDemo ? 'Demo Evaluator' : 'Admin');
-  const profileInitials = profileName
-    .split(/\s+/)
-    .map((s) => s[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const profileAvatarUrl = !isDemo ? profile?.avatar?.url || '' : '';
+  const profilePreviewUrl = isDemo ? profile?.previewAvatarUrl || '' : '';
 
   const navItems = (
     <div className="admin-nav-wrap">
@@ -1059,7 +1122,12 @@ export default function AdminDashboardPage({ mode = 'live' }) {
               onClick={() => selectTab('profile')}
               title="View Admin Profile"
             >
-              <span className="admin-cust-avatar sm" aria-hidden="true">{profileInitials}</span>
+              <UserAvatar
+                name={profileName}
+                imageUrl={profileAvatarUrl}
+                previewUrl={profilePreviewUrl}
+                variant="sm"
+              />
               <span className="admin-profile-meta admin-hide-xs">
                 <strong>{profileName}</strong>
                 <span className="field-hint">{isDemo ? 'Demo Sandbox' : 'Admin'}</span>
@@ -1239,6 +1307,8 @@ export default function AdminDashboardPage({ mode = 'live' }) {
                   profile={profile}
                   busy={busy}
                   onUpdateName={handleUpdateProfileName}
+                  onUploadAvatar={handleUploadProfileAvatar}
+                  onRemoveAvatar={handleRemoveProfileAvatar}
                   onChangePassword={handleChangePassword}
                   onExitOrLogout={handleExitOrLogout}
                 />

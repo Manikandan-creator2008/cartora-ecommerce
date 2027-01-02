@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ShieldAlert, Info, ArrowLeft } from 'lucide-react';
+import { ShieldAlert, Info, ArrowLeft, Camera, X } from 'lucide-react';
 import { AuthLayout } from '../components/Layout.jsx';
+import { UserAvatar } from '../components/UserAvatar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { apiRequest } from '../services/api.js';
 import { validateEmail } from '../utils/format.js';
+
+const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 function DbNotice({ dbAvailable }) {
   if (dbAvailable) return null;
@@ -29,8 +33,44 @@ function SignupView({ role }) {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({ name: '', email: '', password: '', confirmPassword: '' });
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [photoError, setPhotoError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!photoFile) {
+      setPhotoPreview('');
+      return undefined;
+    }
+    const objectUrl = URL.createObjectURL(photoFile);
+    setPhotoPreview(objectUrl);
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [photoFile]);
+
+  function handlePhotoSelect(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    setPhotoError('');
+    if (!file) return;
+    if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
+      setPhotoError('Choose a supported image file (JPEG, PNG, or WebP).');
+      return;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      setPhotoError('Image size must be 5 MB or less.');
+      return;
+    }
+    setPhotoFile(file);
+  }
+
+  function handlePhotoClear() {
+    setPhotoFile(null);
+    setPhotoError('');
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -39,12 +79,26 @@ function SignupView({ role }) {
     if (!validateEmail(form.email)) return setError('Enter a valid email address.');
     if (form.password.length < 8) return setError('Password must be 8–72 characters long.');
     if (form.password !== form.confirmPassword) return setError('Passwords do not match.');
+    if (photoError) return setError(photoError);
 
     setBusy(true);
     try {
+      let payload = form;
+      let opts = {};
+      if (photoFile) {
+        const fd = new FormData();
+        fd.append('name', form.name.trim());
+        fd.append('email', form.email.trim());
+        fd.append('password', form.password);
+        fd.append('confirmPassword', form.confirmPassword);
+        fd.append('profilePhoto', photoFile);
+        payload = fd;
+        opts = { isFormData: true };
+      }
+
       const res = isAdminRole
-        ? await registerAdmin(form)
-        : await registerCustomer(form);
+        ? await registerAdmin(payload, opts)
+        : await registerCustomer(payload, opts);
       showToast(res?.message || 'Account created. Please sign in.', 'success');
       // Never auto-login after signup (Final Decision 03).
       navigate(isAdminRole ? '/admin/login' : '/login', {
@@ -84,6 +138,52 @@ function SignupView({ role }) {
         {error && <div className="notice notice-danger" role="alert">{error}</div>}
 
         <form className="form-stack" onSubmit={handleSubmit} noValidate>
+          <div className="field">
+            <label htmlFor="signup-photo">Profile Photo <span className="field-hint">(Optional)</span></label>
+            <div className="signup-avatar-row">
+              <UserAvatar
+                name={form.name || (isAdminRole ? 'Admin' : 'Customer')}
+                previewUrl={photoPreview}
+                variant="circle"
+                alt="Profile photo preview"
+              />
+              <div className="signup-avatar-controls">
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
+                    <Camera size={15} />
+                    {photoFile ? 'Change Photo' : 'Choose Photo'}
+                    <input
+                      id="signup-photo"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      hidden
+                      onChange={handlePhotoSelect}
+                      disabled={busy}
+                    />
+                  </label>
+                  {photoFile && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={handlePhotoClear}
+                      disabled={busy}
+                    >
+                      <X size={14} /> Remove
+                    </button>
+                  )}
+                </div>
+                <span className="field-hint">
+                  {photoFile ? photoFile.name : 'JPEG, PNG, or WebP · Max 5 MB. If skipped, your first initial is shown.'}
+                </span>
+                {photoError && (
+                  <span className="field-hint" style={{ color: 'var(--danger-ink)', fontWeight: 600 }} role="alert">
+                    {photoError}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
           <div className="field">
             <label htmlFor="signup-name">Full Name</label>
             <input

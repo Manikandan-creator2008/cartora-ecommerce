@@ -91,7 +91,7 @@ const SEED_PRODUCTS_RAW = [
     price: 115,
     stock: 22,
     description: 'Smooth cultured unsalted butter suited for baking, warm toast, and gentle sautéing.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_unsalted_butter_1798894193373.jpg',
     illustrationKey: 'butter',
   },
   {
@@ -102,7 +102,7 @@ const SEED_PRODUCTS_RAW = [
     price: 135,
     stock: 30,
     description: 'Stone-ground whole wheat flour packed in a clean pantry pouch for soft everyday rotis.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_wheat_flour_1798894193907.jpg',
     illustrationKey: 'flour',
   },
   {
@@ -113,7 +113,7 @@ const SEED_PRODUCTS_RAW = [
     price: 165,
     stock: 4,
     description: 'Long-grain aromatic basmati rice selected for fluffy steamed rice and weekend biryanis.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_basmati_rice_1798894194007.jpg',
     illustrationKey: 'rice',
   },
 
@@ -137,7 +137,7 @@ const SEED_PRODUCTS_RAW = [
     price: 55,
     stock: 35,
     description: 'Evenly ripened yellow bananas ideal for breakfast bowls, smoothies, and quick energy.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_fresh_bananas_1798894194785.jpg',
     illustrationKey: 'bananas',
   },
   {
@@ -148,7 +148,7 @@ const SEED_PRODUCTS_RAW = [
     price: 120,
     stock: 5,
     description: 'Juicy citrus oranges packed with bright flavor for fresh squeezing or whole peeling.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_sweet_oranges_1798894193585.jpg',
     illustrationKey: 'oranges',
   },
   {
@@ -159,7 +159,7 @@ const SEED_PRODUCTS_RAW = [
     price: 95,
     stock: 0,
     description: 'Crisp seedless green grapes rinsed and packed in a ventilated produce tray.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_green_grapes_1798894193976.jpg',
     illustrationKey: 'grapes',
   },
 
@@ -183,7 +183,7 @@ const SEED_PRODUCTS_RAW = [
     price: 45,
     stock: 45,
     description: 'Lightly carbonated lemon cooler with crisp citrus zest served best straight over ice.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_sparkling_lemonade_1798894217073.jpg',
     illustrationKey: 'lemonade',
   },
   {
@@ -194,7 +194,7 @@ const SEED_PRODUCTS_RAW = [
     price: 195,
     stock: 18,
     description: 'Medium-dark roasted filter coffee blend crafted for aromatic South Indian decoction.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_filter_coffee_1798894216715.jpg',
     illustrationKey: 'coffee',
   },
   {
@@ -205,7 +205,7 @@ const SEED_PRODUCTS_RAW = [
     price: 220,
     stock: 3,
     description: 'Full-bodied Assam loose leaf tea sealed fresh for a brisk, malty morning cup.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_assam_tea_1798894217422.jpg',
     illustrationKey: 'tea',
   },
 
@@ -229,7 +229,7 @@ const SEED_PRODUCTS_RAW = [
     price: 899,
     stock: 16,
     description: 'Crisp oxford-weave casual shirt designed for comfortable layering from desk to weekend.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_button_shirt_1798894218739.jpg',
     illustrationKey: 'shirt',
   },
   {
@@ -240,7 +240,7 @@ const SEED_PRODUCTS_RAW = [
     price: 1199,
     stock: 12,
     description: 'Mid-rise stretch cotton chinos tailored cleanly for balanced all-day movement.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_chino_trousers_1798894218498.jpg',
     illustrationKey: 'chinos',
   },
   {
@@ -251,7 +251,7 @@ const SEED_PRODUCTS_RAW = [
     price: 1299,
     stock: 0,
     description: 'Lightweight pullover hoodie in brushed cotton fleece with a clean pocket-front finish.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_fleece_hoodie_1798894218789.jpg',
     illustrationKey: 'hoodie',
   },
 
@@ -275,7 +275,7 @@ const SEED_PRODUCTS_RAW = [
     price: 1699,
     stock: 14,
     description: 'Breathable knit trainers with lightweight foam cushioning suited for jogs and long commutes.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_running_shoes_1798894261383.jpg',
     illustrationKey: 'running',
   },
   {
@@ -286,7 +286,7 @@ const SEED_PRODUCTS_RAW = [
     price: 499,
     stock: 30,
     description: 'Contoured slip-on slide sandals offering quick everyday comfort indoors and outdoors.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_slide_sandals_1798894262386.jpg',
     illustrationKey: 'slides',
   },
   {
@@ -297,7 +297,7 @@ const SEED_PRODUCTS_RAW = [
     price: 1499,
     stock: 4,
     description: 'Minimalist structured loafers with a soft lining designed for smart-casual dressing.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_slipon_loafers_1798894262648.jpg',
     illustrationKey: 'loafers',
   },
 
@@ -310,7 +310,7 @@ const SEED_PRODUCTS_RAW = [
     price: 399,
     stock: 26,
     description: 'Beginner-friendly reference covering modern layouts, accessible markup, and clean frontend patterns.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_web_handbook_1798894262814.jpg',
     illustrationKey: 'book_web',
   },
   {
@@ -321,7 +321,7 @@ const SEED_PRODUCTS_RAW = [
     price: 249,
     stock: 40,
     description: 'Lay-flat clothbound ruled notebook with smooth ivory pages for planning and study notes.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_ruled_notebook_1798894262571.jpg',
     illustrationKey: 'notebook',
   },
   {
@@ -332,7 +332,7 @@ const SEED_PRODUCTS_RAW = [
     price: 349,
     stock: 18,
     description: 'Practical chapters on building calm routines, clear task habits, and sustainable deep work.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_focus_guide_1798894263159.jpg',
     illustrationKey: 'book_focus',
   },
   {
@@ -343,7 +343,7 @@ const SEED_PRODUCTS_RAW = [
     price: 599,
     stock: 5,
     description: 'Guided kitchen journal with structured pages to archive family recipes and seasonal notes.',
-    imageUrl: '',
+    imageUrl: '/src/assets/images/prod_recipe_journal_1798894263244.jpg',
     illustrationKey: 'journal',
   },
 ];

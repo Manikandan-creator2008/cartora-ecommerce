@@ -6,7 +6,11 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { AddressForm } from '../components/AddressForm.jsx';
 import { ConfirmModal } from '../components/UiStates.jsx';
+import { UserAvatar } from '../components/UserAvatar.jsx';
 import { safeImageUrl } from '../utils/format.js';
+
+const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 export default function ProfilePage() {
   const { user, setUser, logout } = useAuth();
@@ -62,6 +66,14 @@ export default function ProfilePage() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+      showToast('Choose a supported image file (JPEG, PNG, or WebP).', 'error');
+      return;
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      showToast('Image size must be 5 MB or less.', 'error');
+      return;
+    }
     const formData = new FormData();
     formData.append('image', file);
     setAvatarBusy(true);
@@ -148,12 +160,6 @@ export default function ProfilePage() {
   }
 
   const avatarUrl = safeImageUrl(user?.avatar?.url);
-  const initials = (user?.name || 'C')
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 
   return (
     <div className="container page-section">
@@ -172,14 +178,12 @@ export default function ProfilePage() {
           <section className="panel-card">
             <h2>Profile Details</h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-5)', flexWrap: 'wrap' }}>
-              <div className="avatar-circle">
-                {avatarUrl ? <img src={avatarUrl} alt={user?.name} referrerPolicy="no-referrer" /> : initials}
-              </div>
+              <UserAvatar name={user?.name} imageUrl={avatarUrl} variant="circle" />
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
                     <Camera size={15} />
-                    {avatarBusy ? 'Uploading…' : 'Upload Photo'}
+                    {avatarBusy ? 'Uploading…' : avatarUrl ? 'Change Photo' : 'Upload Photo'}
                     <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handleAvatarUpload} disabled={avatarBusy} />
                   </label>
                   {avatarUrl && (

@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, AlertTriangle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, AlertTriangle, CreditCard, Truck } from 'lucide-react';
 import { apiRequest } from '../services/api.js';
-import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { ProductVisual } from '../components/ProductVisual.jsx';
 import { ConfirmModal, ErrorState, OrderTimeline, StatusBadge } from '../components/UiStates.jsx';
@@ -10,7 +9,6 @@ import { CUSTOMER_CANCELLABLE_STATUSES, formatDateTime, formatINR } from '../uti
 
 export default function OrderDetailPage() {
   const { id } = useParams();
-  const { refreshCart } = useCart();
   const { showToast } = useToast();
 
   const [order, setOrder] = useState(null);
@@ -35,23 +33,6 @@ export default function OrderDetailPage() {
   useEffect(() => {
     loadOrder();
   }, [loadOrder]);
-
-  async function handleRetryPayment(outcome = 'success') {
-    setBusy(true);
-    try {
-      const res = await apiRequest(`/api/v1/orders/${encodeURIComponent(id)}/retry-payment`, {
-        method: 'POST',
-        body: { simulatedOutcome: outcome },
-      });
-      setOrder(res?.data?.order || order);
-      await refreshCart();
-      showToast(res?.message || 'Payment status updated.', outcome === 'success' ? 'success' : 'error');
-    } catch (err) {
-      showToast(err.message || 'Could not retry payment.', 'error');
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function handleCancel() {
     setBusy(true);
@@ -83,7 +64,8 @@ export default function OrderDetailPage() {
     );
   }
 
-  const canRetry = order.status === 'Pending' && order.payment?.method !== 'COD' && order.payment?.status === 'Failed';
+  const isCodPending = order.status === 'Pending' && order.payment?.method === 'COD' && order.payment?.status === 'Pending';
+  const canPayOnline = order.status === 'Pending' && order.payment?.method !== 'COD' && ['Pending', 'Failed'].includes(order.payment?.status);
   const canCancel = CUSTOMER_CANCELLABLE_STATUSES.includes(order.status);
 
   return (
@@ -109,22 +91,34 @@ export default function OrderDetailPage() {
         </div>
       </div>
 
-      {canRetry && (
-        <div className="notice notice-warning" style={{ marginBottom: 'var(--space-5)', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+      {isCodPending && (
+        <div className="notice notice-info" style={{ marginBottom: 'var(--space-5)' }}>
+          <Truck size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
+          <span>
+            <strong>PAY ON DELIVERY / PENDING:</strong> Cash on Delivery is selected for this order. No online payment is needed.
+          </span>
+        </div>
+      )}
+
+      {canPayOnline && (
+        <div className="notice notice-warning" style={{ marginBottom: 'var(--space-5)', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start' }}>
             <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
             <span>
-              <strong>Simulated payment failed.</strong> No stock was deducted. You can retry payment on this same order without creating a duplicate.
+              {order.payment?.status === 'Failed' ? (
+                <>
+                  <strong>Simulated payment failed.</strong> No stock was deducted. Complete payment on this same order without creating a duplicate.
+                </>
+              ) : (
+                <>
+                  <strong>Payment pending.</strong> Complete your simulated {order.payment?.method === 'Simulated UPI' ? 'UPI' : 'card'} payment to confirm this order.
+                </>
+              )}
             </span>
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => handleRetryPayment('success')}>
-              <RefreshCw size={14} /> Retry Payment (Success)
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => handleRetryPayment('fail')}>
-              Simulate Decline
-            </button>
-          </div>
+          <Link to={`/payment/${order.id}`} className="btn btn-primary btn-sm">
+            <CreditCard size={15} /> {order.payment?.status === 'Failed' ? 'Retry Payment' : 'Pay Now'}
+          </Link>
         </div>
       )}
 
@@ -188,7 +182,13 @@ export default function OrderDetailPage() {
           </div>
           <div className="summary-row">
             <span>Payment Status</span>
-            <StatusBadge status={order.payment?.status || 'Pending'} type="payment" />
+            {isCodPending ? (
+              <span style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--warning-ink)' }}>
+                PAY ON DELIVERY / PENDING
+              </span>
+            ) : (
+              <StatusBadge status={order.payment?.status || 'Pending'} type="payment" />
+            )}
           </div>
           {order.payment?.referenceId && (
             <div className="summary-row">

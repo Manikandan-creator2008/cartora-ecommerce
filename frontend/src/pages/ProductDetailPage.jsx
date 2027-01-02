@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Heart, Minus, Plus, ShoppingCart, ArrowLeft } from 'lucide-react';
+import { Heart, Minus, Plus, ShoppingCart, ArrowLeft, Zap } from 'lucide-react';
 import { apiRequest } from '../services/api.js';
 import { ProductVisual } from '../components/ProductVisual.jsx';
 import { ProductCard } from '../components/ProductCard.jsx';
@@ -14,7 +14,7 @@ export default function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart, wishlistIds, toggleWishlist } = useCart();
-  const { isAdmin } = useAuth();
+  const { isAdmin, isAuthenticated } = useAuth();
   const { showToast } = useToast();
 
   const [product, setProduct] = useState(null);
@@ -95,6 +95,21 @@ export default function ProductDetailPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function handleBuyNow() {
+    if (outOfStock || busy) return;
+    if (isAdmin) {
+      showToast('Admin accounts cannot place customer orders.', 'error');
+      return;
+    }
+    const targetUrl = `/checkout?mode=buy-now&productId=${encodeURIComponent(product.id)}&qty=${quantity}`;
+    if (!isAuthenticated) {
+      showToast('Sign in as a Customer to continue with Buy Now.', 'info');
+      navigate('/login', { state: { from: targetUrl } });
+      return;
+    }
+    navigate(targetUrl);
   }
 
   async function handleWishlist() {
@@ -211,13 +226,26 @@ export default function ProductDetailPage() {
             <button
               type="button"
               className="btn btn-primary btn-lg"
-              style={{ flex: '1 1 180px' }}
+              style={{ flex: '1 1 160px' }}
               disabled={outOfStock || busy}
               onClick={handleAddToCart}
             >
               <ShoppingCart size={18} />
               {outOfStock ? 'Out of Stock' : busy ? 'Adding…' : 'Add to Cart'}
             </button>
+
+            {!outOfStock && !isAdmin && (
+              <button
+                type="button"
+                className="btn btn-soft btn-lg pdp-buy-now-btn"
+                style={{ flex: '1 1 160px' }}
+                disabled={busy}
+                onClick={handleBuyNow}
+              >
+                <Zap size={18} />
+                Buy Now
+              </button>
+            )}
 
             {!isAdmin && (
               <button

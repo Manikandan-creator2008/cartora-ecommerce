@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Menu, ShoppingCart, X, User, LogOut } from 'lucide-react';
 import { CartoraLogoMark } from './CartoraLogo.jsx';
+import { UserAvatar } from './UserAvatar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -40,7 +41,12 @@ export function StorefrontLayout({ children }) {
             <NavLink to="/shop?category=Dairy+%26+Groceries">Groceries</NavLink>
             {isCustomer && <NavLink to="/wishlist">Wishlist</NavLink>}
             {isCustomer && <NavLink to="/orders">Orders</NavLink>}
-            {isCustomer && <NavLink to="/profile">Account</NavLink>}
+            {isCustomer && (
+              <NavLink to="/profile" className="header-account-chip">
+                <UserAvatar name={user?.name} imageUrl={user?.avatar?.url} variant="xs" />
+                <span>Account</span>
+              </NavLink>
+            )}
             {isAdmin && <NavLink to="/admin">Dashboard</NavLink>}
             {!user && <NavLink to="/admin-demo">Admin Demo</NavLink>}
             {!user && <NavLink to="/login">Sign In</NavLink>}
@@ -90,7 +96,12 @@ export function StorefrontLayout({ children }) {
                   <NavLink to="/orders" onClick={() => setMenuOpen(false)}>My Orders</NavLink>
                   <NavLink to="/profile" onClick={() => setMenuOpen(false)}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <User size={16} /> Profile & Addresses
+                      {user?.avatar?.url ? (
+                        <UserAvatar name={user?.name} imageUrl={user?.avatar?.url} variant="xs" />
+                      ) : (
+                        <User size={16} />
+                      )}
+                      Profile & Addresses
                     </span>
                   </NavLink>
                 </>

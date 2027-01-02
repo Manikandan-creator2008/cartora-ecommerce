@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, ShieldCheck, Info } from 'lucide-react';
 import { apiRequest } from '../services/api.js';
 import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { AddressForm } from '../components/AddressForm.jsx';
-import { EmptyState } from '../components/UiStates.jsx';
+import { ProductVisual } from '../components/ProductVisual.jsx';
+import { EmptyState, ErrorState } from '../components/UiStates.jsx';
 import { formatINR } from '../utils/format.js';
 
 function makeKey() {
@@ -14,21 +15,41 @@ function makeKey() {
 }
 
 const PAYMENT_OPTIONS = [
-  { value: 'COD', title: 'Cash on Delivery (COD)', desc: 'Pay at delivery (simulated demo order, stock deducted immediately).' },
-  { value: 'Simulated UPI', title: 'Simulated UPI (Demo)', desc: 'No real UPI ID or PIN needed. Strictly simulated payment outcome.' },
-  { value: 'Simulated Card', title: 'Simulated Card Payment (Demo)', desc: 'No real card number or CVV needed. Strictly simulated payment outcome.' },
+  {
+    value: 'Simulated UPI',
+    title: 'UPI (Demo)',
+    desc: 'Redirect to a safe simulated UPI demo screen after placing your order. No UPI PIN required.',
+  },
+  {
+    value: 'Simulated Card',
+    title: 'Credit / Debit Card (Demo)',
+    desc: 'Redirect to a safe simulated card demo screen after placing your order. No CVV or real card required.',
+  },
+  {
+    value: 'COD',
+    title: 'Cash on Delivery (COD)',
+    desc: 'Pay on delivery. Order remains Pay on Delivery / Pending with no online payment screen.',
+  },
 ];
 
 export default function CheckoutPage() {
   const { cart, refreshCart } = useCart();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  const isBuyNow = searchParams.get('mode') === 'buy-now';
+  const buyNowProductId = isBuyNow ? (searchParams.get('productId') || '').trim() : '';
+  const rawQty = Number.parseInt(searchParams.get('qty') || '1', 10);
+  const buyNowQty = Number.isFinite(rawQty) && rawQty > 0 ? Math.min(99, rawQty) : 1;
 
   const [addresses, setAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [showNewAddress, setShowNewAddress] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState('COD');
-  const [simulatedOutcome, setSimulatedOutcome] = useState('success');
+  const [paymentMethod, setPaymentMethod] = useState('Simulated UPI');
+  const [buyNowProduct, setBuyNowProduct] = useState(null);
+  const [buyNowError, setBuyNowError] = useState('');
+  const [buyNowLoading, setBuyNowLoading] = useState(isBuyNow);
   const [loading, setLoading] = useState(true);
   const [savingAddr, setSavingAddr] = useState(false);
   const [placing, setPlacing] = useState(false);
@@ -50,9 +71,37 @@ export default function CheckoutPage() {
     }
   }, []);
 
+  const loadBuyNowProduct = useCallback(async () => {
+    if (!isBuyNow) return;
+    if (!buyNowProductId) {
+      setBuyNowError('No product was selected for Buy Now.');
+      setBuyNowLoading(false);
+      return;
+    }
+    setBuyNowLoading(true);
+    setBuyNowError('');
+    try {
+      const res = await apiRequest(`/api/v1/products/${encodeURIComponent(buyNowProductId)}`);
+      const prod = res?.data?.product || null;
+      if (!prod) {
+        setBuyNowError('Selected product could not be found.');
+      } else {
+        setBuyNowProduct(prod);
+      }
+    } catch (err) {
+      setBuyNowError(err.message || 'Could not load selected product for Buy Now.');
+    } finally {
+      setBuyNowLoading(false);
+    }
+  }, [isBuyNow, buyNowProductId]);
+
   useEffect(() => {
     loadAddresses();
   }, [loadAddresses]);
+
+  useEffect(() => {
+    loadBuyNowProduct();
+  }, [loadBuyNowProduct]);
 
   async function handleAddAddress(payload) {
     setSavingAddr(true);
@@ -69,36 +118,73 @@ export default function CheckoutPage() {
     }
   }
 
+  const effectiveBuyNowQty = buyNowProduct
+    ? Math.max(1, Math.min(buyNowQty, Number(buyNowProduct.stock) || 1))
+    : buyNowQty;
+  const buyNowOutOfStock = Boolean(isBuyNow && buyNowProduct && (buyNowProduct.stock <= 0 || buyNowQty > buyNowProduct.stock));
+  const summaryItems = isBuyNow && buyNowProduct
+    ? [
+        {
+          productId: buyNowProduct.id,
+          name: buyNowProduct.name,
+          quantity: effectiveBuyNowQty,
+          unitPrice: buyNowProduct.price,
+          lineTotal: Number((buyNowProduct.price * effectiveBuyNowQty).toFixed(2)),
+          imageUrl: buyNowProduct.primaryImage || buyNowProduct.images?.[0]?.url || '',
+          illustrationKey: buyNowProduct.illustrationKey || 'book_web',
+        },
+      ]
+    : cart.items;
+  const summarySubtotal = isBuyNow && buyNowProduct
+    ? Number((buyNowProduct.price * effectiveBuyNowQty).toFixed(2))
+    : cart.subtotal;
+  const summaryTotal = isBuyNow && buyNowProduct ? summarySubtotal : cart.payableTotal;
+
   async function handlePlaceOrder() {
     setError('');
     if (!selectedAddressId) {
       return setError('Please select or add a delivery address.');
     }
-    if (cart.hasIssues || cart.badgeCount === 0) {
+    if (isBuyNow) {
+      if (!buyNowProduct || buyNowProduct.stock <= 0) {
+        return setError('This product is currently out of stock.');
+      }
+      if (buyNowQty > buyNowProduct.stock) {
+        return setError(`Only ${buyNowProduct.stock} unit(s) available for ${buyNowProduct.name}.`);
+      }
+    } else if (cart.hasIssues || cart.badgeCount === 0) {
       return setError('Please resolve cart issues before placing your order.');
     }
 
     setPlacing(true);
     try {
+      const payload = {
+        addressId: selectedAddressId,
+        paymentMethod,
+        simulatedOutcome: paymentMethod === 'COD' ? 'success' : 'pending',
+        ...(isBuyNow ? { buyNowItem: { productId: buyNowProduct.id, quantity: buyNowQty } } : {}),
+      };
       const res = await apiRequest('/api/v1/orders', {
         method: 'POST',
         idempotencyKey: idempotencyRef.current,
-        body: {
-          addressId: selectedAddressId,
-          paymentMethod,
-          simulatedOutcome: paymentMethod === 'COD' ? 'success' : simulatedOutcome,
-        },
+        body: payload,
       });
       const order = res?.data?.order;
       idempotencyRef.current = makeKey();
-      await refreshCart();
 
-      if (order?.payment?.status === 'Failed') {
-        showToast('Simulated payment failed. Order retained so you can retry.', 'error', 5000);
+      if (paymentMethod === 'COD') {
+        if (!isBuyNow) {
+          await refreshCart();
+        }
+        showToast('Order placed with Cash on Delivery (Pay on Delivery / Pending).', 'success');
+        navigate(`/orders/${order.id}`, { replace: true });
       } else {
-        showToast(res?.message || 'Order placed successfully.', 'success');
+        showToast('Order created. Complete the simulated demo payment.', 'info');
+        navigate(`/payment/${order.id}${isBuyNow ? '?flow=buy-now' : ''}`, {
+          replace: true,
+          state: { fromBuyNow: isBuyNow },
+        });
       }
-      navigate(`/orders/${order.id}`, { replace: true });
     } catch (err) {
       setError(err.message || 'Could not place order.');
     } finally {
@@ -106,7 +192,30 @@ export default function CheckoutPage() {
     }
   }
 
-  if (!loading && cart.items.length === 0) {
+  if (isBuyNow && buyNowLoading) {
+    return (
+      <div className="container page-section">
+        <div className="skeleton" style={{ height: '320px', borderRadius: '18px' }} />
+      </div>
+    );
+  }
+
+  if (isBuyNow && (buyNowError || !buyNowProduct)) {
+    return (
+      <div className="container page-section">
+        <ErrorState
+          title="Buy Now item unavailable"
+          message={buyNowError || 'The selected product could not be loaded for checkout.'}
+          onRetry={loadBuyNowProduct}
+        />
+        <div style={{ marginTop: '1rem', textAlign: 'center' }}>
+          <Link to="/shop" className="btn btn-secondary">Browse Products</Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isBuyNow && !loading && cart.items.length === 0) {
     return (
       <div className="container page-section">
         <EmptyState
@@ -118,22 +227,43 @@ export default function CheckoutPage() {
     );
   }
 
+  const checkoutDisabled = placing
+    || !selectedAddressId
+    || (isBuyNow ? buyNowOutOfStock : cart.hasIssues);
+
   return (
     <div className="container page-section">
       <div className="page-title-row">
         <div>
-          <h1>Checkout</h1>
-          <p>Demonstration checkout only — no real money or banking credentials are collected.</p>
+          <h1>{isBuyNow ? 'Buy Now Checkout' : 'Checkout'}</h1>
+          <p>
+            {isBuyNow
+              ? 'Direct checkout for this item only — your existing shopping cart stays untouched.'
+              : 'Demonstration checkout only — no real money or banking credentials are collected.'}
+          </p>
         </div>
-        <Link to="/cart" className="btn btn-secondary btn-sm">Back to Cart</Link>
+        <Link to={isBuyNow ? `/products/${buyNowProduct.id}` : '/cart'} className="btn btn-secondary btn-sm">
+          {isBuyNow ? 'Back to Product' : 'Back to Cart'}
+        </Link>
       </div>
 
       <div className="notice notice-info" style={{ marginBottom: 'var(--space-5)' }}>
         <Info size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
         <span>
-          <strong>Simulated Payment — Demo Only:</strong> Choose Cash on Delivery, Simulated UPI, or Simulated Card. Totals are always recalculated on the server with ₹0 extra fees.
+          <strong>Demo Payment Flow:</strong> Choose UPI or Card to continue to the dedicated simulated payment screen, or Cash on Delivery to keep payment as Pay on Delivery. Totals are always calculated on the server with ₹0 extra fees.
         </span>
       </div>
+
+      {isBuyNow && buyNowOutOfStock && (
+        <div className="notice notice-warning" style={{ marginBottom: 'var(--space-5)' }}>
+          <Info size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
+          <span>
+            {buyNowProduct.stock <= 0
+              ? `${buyNowProduct.name} is currently out of stock.`
+              : `Only ${buyNowProduct.stock} unit(s) of ${buyNowProduct.name} are available. Return to the product page to adjust quantity.`}
+          </span>
+        </div>
+      )}
 
       {error && <div className="notice notice-danger" style={{ marginBottom: 'var(--space-5)' }} role="alert">{error}</div>}
 
@@ -186,7 +316,7 @@ export default function CheckoutPage() {
           </section>
 
           <section className="panel-card">
-            <h2>2. Simulated Payment Method</h2>
+            <h2>2. Payment Method</h2>
             <div className="choice-grid">
               {PAYMENT_OPTIONS.map((opt) => (
                 <button
@@ -200,50 +330,45 @@ export default function CheckoutPage() {
                 </button>
               ))}
             </div>
-
-            {paymentMethod !== 'COD' && (
-              <div style={{ paddingTop: 'var(--space-3)', borderTop: '1px solid var(--border-subtle)' }}>
-                <p style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: '0.5rem' }}>
-                  Simulated outcome (for demo testing)
-                </p>
-                <div className="choice-grid two">
-                  <button
-                    type="button"
-                    className={`choice-card ${simulatedOutcome === 'success' ? 'selected' : ''}`}
-                    onClick={() => setSimulatedOutcome('success')}
-                  >
-                    <strong>Simulate Success</strong>
-                    <span className="field-hint">Marks order Paid and Confirmed.</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`choice-card ${simulatedOutcome === 'fail' ? 'selected' : ''}`}
-                    onClick={() => setSimulatedOutcome('fail')}
-                  >
-                    <strong>Simulate Failure</strong>
-                    <span className="field-hint">Retains order for payment retry with no stock deduction.</span>
-                  </button>
-                </div>
-              </div>
-            )}
           </section>
         </div>
 
         <aside className="summary-card">
-          <h3>Order Summary</h3>
-          <div className="inline-list" style={{ maxHeight: '240px', overflowY: 'auto' }}>
-            {cart.items.map((item) => (
-              <div key={item.productId} className="summary-row" style={{ gap: '0.75rem' }}>
-                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {item.quantity} × {item.name}
-                </span>
-                <span className="tabular" style={{ fontWeight: 600 }}>{formatINR(item.lineTotal)}</span>
+          <h3>{isBuyNow ? 'Buy Now Summary' : 'Order Summary'}</h3>
+
+          {isBuyNow && buyNowProduct ? (
+            <div style={{ display: 'grid', gridTemplateColumns: '64px 1fr auto', gap: '0.75rem', alignItems: 'center' }}>
+              <div style={{ aspectRatio: '4 / 3', borderRadius: '8px', overflow: 'hidden', background: 'var(--bg-subtle)' }}>
+                <ProductVisual
+                  imageUrl={summaryItems[0].imageUrl}
+                  alt={buyNowProduct.name}
+                  illustrationKey={summaryItems[0].illustrationKey}
+                />
               </div>
-            ))}
-          </div>
+              <div style={{ minWidth: 0 }}>
+                <strong style={{ display: 'block', fontSize: '0.92rem' }}>{buyNowProduct.name}</strong>
+                <span className="field-hint">
+                  {buyNowQty} × {formatINR(buyNowProduct.price)}
+                </span>
+              </div>
+              <span className="tabular" style={{ fontWeight: 700 }}>{formatINR(summaryItems[0].lineTotal)}</span>
+            </div>
+          ) : (
+            <div className="inline-list" style={{ maxHeight: '240px', overflowY: 'auto' }}>
+              {summaryItems.map((item) => (
+                <div key={item.productId} className="summary-row" style={{ gap: '0.75rem' }}>
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {item.quantity} × {item.name}
+                  </span>
+                  <span className="tabular" style={{ fontWeight: 600 }}>{formatINR(item.lineTotal)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="summary-row" style={{ paddingTop: '0.5rem', borderTop: '1px solid var(--border-subtle)' }}>
             <span>Subtotal</span>
-            <span className="tabular">{formatINR(cart.subtotal)}</span>
+            <span className="tabular">{formatINR(summarySubtotal)}</span>
           </div>
           <div className="summary-row">
             <span>Shipping / Tax / Fees</span>
@@ -251,17 +376,22 @@ export default function CheckoutPage() {
           </div>
           <div className="summary-row total">
             <span>Payable Total</span>
-            <span className="tabular">{formatINR(cart.payableTotal)}</span>
+            <span className="tabular">{formatINR(summaryTotal)}</span>
           </div>
           <button
             type="button"
             className="btn btn-primary btn-lg btn-block"
-            disabled={placing || !selectedAddressId || cart.hasIssues}
+            disabled={checkoutDisabled}
             onClick={handlePlaceOrder}
           >
             <ShieldCheck size={18} />
-            {placing ? 'Processing…' : paymentMethod === 'COD' ? 'Place Demo Order' : 'Complete Simulated Payment'}
+            {placing ? 'Placing Order…' : paymentMethod === 'COD' ? 'Place Order (COD)' : 'Place Order & Pay (Demo)'}
           </button>
+          {isBuyNow && (
+            <span className="field-hint" style={{ textAlign: 'center' }}>
+              Your existing shopping cart will not be modified.
+            </span>
+          )}
         </aside>
       </div>
     </div>

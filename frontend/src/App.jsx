@@ -8,6 +8,7 @@ import ProductDetailPage from './pages/ProductDetailPage.jsx';
 import CartPage from './pages/CartPage.jsx';
 import WishlistPage from './pages/WishlistPage.jsx';
 import CheckoutPage from './pages/CheckoutPage.jsx';
+import DemoPaymentPage from './pages/DemoPaymentPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
 import OrderDetailPage from './pages/OrderDetailPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
@@ -46,6 +47,7 @@ export default function App() {
       {/* Protected Customer routes */}
       <Route path="/wishlist" element={<CustomerRoute><WithStorefront><WishlistPage /></WithStorefront></CustomerRoute>} />
       <Route path="/checkout" element={<CustomerRoute><WithStorefront><CheckoutPage /></WithStorefront></CustomerRoute>} />
+      <Route path="/payment/:id" element={<CustomerRoute><WithStorefront><DemoPaymentPage /></WithStorefront></CustomerRoute>} />
       <Route path="/orders" element={<CustomerRoute><WithStorefront><OrdersPage /></WithStorefront></CustomerRoute>} />
       <Route path="/orders/:id" element={<CustomerRoute><WithStorefront><OrderDetailPage /></WithStorefront></CustomerRoute>} />
       <Route path="/profile" element={<CustomerRoute><WithStorefront><ProfilePage /></WithStorefront></CustomerRoute>} />

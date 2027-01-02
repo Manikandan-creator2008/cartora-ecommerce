@@ -115,7 +115,7 @@ orderSchema.methods.toPublicObject = function toPublicObject() {
       method: this.payment.method,
       status: this.payment.status,
       referenceId: this.payment.referenceId || '',
-      attempts: this.payment.attempts || 1,
+      attempts: this.payment.attempts ?? 0,
       lastFailureReason: this.payment.lastFailureReason || '',
       paidAt: this.payment.paidAt,
       refundedAt: this.payment.refundedAt,
@@ -127,7 +127,7 @@ orderSchema.methods.toPublicObject = function toPublicObject() {
     canRetryPayment:
       this.status === 'Pending' &&
       this.payment.method !== 'COD' &&
-      this.payment.status === 'Failed',
+      ['Pending', 'Failed'].includes(this.payment.status),
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };

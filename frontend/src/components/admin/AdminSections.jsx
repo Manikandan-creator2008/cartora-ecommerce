@@ -26,8 +26,10 @@ import {
   ChevronRight,
   ChevronRight as Sep,
   Filter,
+  Camera,
 } from 'lucide-react';
 import { ProductVisual } from '../ProductVisual.jsx';
+import { UserAvatar } from '../UserAvatar.jsx';
 import { EmptyState, StatusBadge } from '../UiStates.jsx';
 import {
   AdminStockHealthBar,
@@ -1320,12 +1322,11 @@ export function CustomersSection({
                 </thead>
                 <tbody>
                   {pageItems.map((c) => {
-                    const initials = (c.name || 'CU').split(/\s+/).map((s) => s[0]).join('').slice(0, 2).toUpperCase();
                     return (
                       <tr key={c.id}>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                            <span className="admin-cust-avatar sm" aria-hidden="true">{initials}</span>
+                            <UserAvatar name={c.name} imageUrl={c.avatarUrl || c.avatar?.url || ''} variant="sm" />
                             <div>
                               <strong style={{ display: 'block' }}>{c.name}</strong>
                               <span className="field-hint">{c.email}</span>
@@ -1727,6 +1728,8 @@ export function ProfileSection({
   profile,
   busy,
   onUpdateName,
+  onUploadAvatar,
+  onRemoveAvatar,
   onChangePassword,
   onExitOrLogout,
 }) {
@@ -1755,12 +1758,15 @@ export function ProfileSection({
     });
   }
 
-  const initials = (profile?.name || 'AD')
-    .split(/\s+/)
-    .map((s) => s[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const avatarUrl = !isDemo ? profile?.avatar?.url || '' : '';
+  const previewAvatarUrl = isDemo ? profile?.previewAvatarUrl || '' : '';
+  const hasPhoto = Boolean(avatarUrl || previewAvatarUrl);
+
+  function handlePhotoInput(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file && onUploadAvatar) onUploadAvatar(file);
+  }
 
   return (
     <div className="admin-section-stack">
@@ -1784,16 +1790,49 @@ export function ProfileSection({
       <div className="admin-two-col">
         <div className="panel-card">
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)', flexWrap: 'wrap' }}>
-            <div className="avatar-circle" aria-hidden="true">{initials}</div>
-            <div>
+            <UserAvatar
+              name={profile?.name || 'Admin'}
+              imageUrl={avatarUrl}
+              previewUrl={previewAvatarUrl}
+              variant="circle"
+            />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
               <h3>{profile?.name || 'Admin'}</h3>
               <p className="field-hint">{profile?.email || '—'}</p>
-              <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                 <span className="status-label status-info">
                   <ShieldCheck size={12} /> {isDemo ? 'Admin (Demo Sandbox)' : 'Admin'}
                 </span>
                 <StatusBadge status={profile?.status || 'Active'} type="stock" />
               </div>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.35rem' }}>
+                <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
+                  <Camera size={15} />
+                  {busy ? 'Uploading…' : hasPhoto ? 'Change Photo' : 'Upload Photo'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    hidden
+                    onChange={handlePhotoInput}
+                    disabled={busy}
+                  />
+                </label>
+                {hasPhoto && onRemoveAvatar && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={onRemoveAvatar}
+                    disabled={busy}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              <span className="field-hint">
+                {isDemo
+                  ? 'Demo preview only — never uploaded to Cloudinary.'
+                  : 'JPEG, PNG, or WebP · Max 5 MB.'}
+              </span>
             </div>
           </div>
 

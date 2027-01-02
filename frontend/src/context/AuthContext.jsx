@@ -52,14 +52,22 @@ export function AuthProvider({ children }) {
     };
   }, [checkHealth, refreshUser]);
 
-  const registerCustomer = useCallback(async (payload) => {
-    const res = await apiRequest('/api/v1/auth/register/customer', { method: 'POST', body: payload });
+  const registerCustomer = useCallback(async (payload, { isFormData = false } = {}) => {
+    const res = await apiRequest('/api/v1/auth/register/customer', {
+      method: 'POST',
+      body: payload,
+      isFormData,
+    });
     setDbAvailable(true);
     return res;
   }, []);
 
-  const registerAdmin = useCallback(async (payload) => {
-    const res = await apiRequest('/api/v1/auth/register/admin', { method: 'POST', body: payload });
+  const registerAdmin = useCallback(async (payload, { isFormData = false } = {}) => {
+    const res = await apiRequest('/api/v1/auth/register/admin', {
+      method: 'POST',
+      body: payload,
+      isFormData,
+    });
     setDbAvailable(true);
     return res;
   }, []);

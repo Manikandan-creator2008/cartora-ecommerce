@@ -90,6 +90,10 @@ async function handleRegister(req, res, assignedRole) {
     return sendError(res, { statusCode: 400, message: details[0].message, code: 'VALIDATION_ERROR', details });
   }
 
+  if (req.file && !validateImageMagicBytes(req.file.buffer, req.file.mimetype)) {
+    return sendError(res, { statusCode: 400, message: 'Invalid or unsupported image file.', code: 'INVALID_IMAGE' });
+  }
+
   const existing = await User.findOne({ email }).select('_id');
   if (existing) {
     return sendError(res, {
@@ -99,14 +103,28 @@ async function handleRegister(req, res, assignedRole) {
     });
   }
 
+  let avatar = { url: '', publicId: '' };
+  if (req.file) {
+    avatar = await uploadImageBuffer(req.file.buffer, 'cartora/avatars');
+  }
+
   const passwordHash = await bcrypt.hash(password, 10);
-  const user = await User.create({
-    name,
-    email,
-    passwordHash,
-    role: assignedRole,
-    status: 'Active',
-  });
+  let user;
+  try {
+    user = await User.create({
+      name,
+      email,
+      passwordHash,
+      role: assignedRole,
+      status: 'Active',
+      avatar,
+    });
+  } catch (createErr) {
+    if (avatar.publicId) {
+      deleteAssetSafely(avatar.publicId);
+    }
+    throw createErr;
+  }
 
   // Never auto-authenticate after signup (Final Decision 03).
   return sendSuccess(res, {
@@ -122,12 +140,12 @@ async function handleRegister(req, res, assignedRole) {
   });
 }
 
-router.post('/register/customer', signupLimiter, requireDb, (req, res, next) =>
+router.post('/register/customer', signupLimiter, requireDb, upload.single('profilePhoto'), (req, res, next) =>
   handleRegister(req, res, 'Customer').catch(next)
 );
 
 // Public Admin registration enabled for internship project evaluation (backend RBAC still mandatory).
-router.post('/register/admin', signupLimiter, requireDb, (req, res, next) =>
+router.post('/register/admin', signupLimiter, requireDb, upload.single('profilePhoto'), (req, res, next) =>
   handleRegister(req, res, 'Admin').catch(next)
 );
 

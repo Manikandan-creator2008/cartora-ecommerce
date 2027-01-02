@@ -2047,12 +2047,46 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.admin-cust-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .admin-cust-avatar.sm {
   width: 32px;
   height: 32px;
   font-size: 0.75rem;
+}
+
+.admin-cust-avatar.xs {
+  width: 24px;
+  height: 24px;
+  font-size: 0.7rem;
+}
+
+.header-account-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.signup-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.signup-avatar-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1 1 200px;
+  min-width: 0;
 }
 
 /* Breadcrumbs */
@@ -2941,4 +2975,149 @@
   }
 }
 
+/* Buy Now button & Orders list row */
+.pdp-buy-now-btn {
+  border: 1.5px solid var(--border-strong);
+  font-weight: 700;
+}
 
+.order-list-card {
+  padding: var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.order-list-main {
+  flex: 1 1 260px;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.order-list-side {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+/* Dedicated Demo Payment Flow */
+.demo-pay-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.demo-pay-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-accent-soft);
+  border: 1px solid var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.demo-pay-banner.warn {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  color: var(--warning-ink);
+}
+
+.demo-pay-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .demo-pay-grid {
+    grid-template-columns: 1fr 330px;
+  }
+}
+
+.demo-pay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.demo-pay-result {
+  max-width: 620px;
+  width: 100%;
+  margin: 0 auto;
+  text-align: center;
+  align-items: center;
+  padding: var(--space-8) var(--space-6);
+  gap: var(--space-4);
+}
+
+.demo-pay-result-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.demo-pay-result-icon.success {
+  background: var(--success-bg);
+  color: var(--success-ink);
+  border: 1px solid var(--success-border);
+}
+
+.demo-pay-result-icon.fail {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  border: 1px solid var(--danger-border);
+}
+
+.demo-pay-result-icon.neutral {
+  background: var(--bg-accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent-tint);
+}
+
+.demo-pay-receipt {
+  width: 100%;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  text-align: left;
+}
+
+.demo-pay-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+@media (max-width: 520px) {
+  .demo-pay-actions .btn,
+  .demo-pay-result-actions .btn {
+    width: 100%;
+  }
+  .order-list-side {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
